@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linux 综合实践题复习助手 (完整版)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        textarea:disabled { background-color: #f8fafc; color: #334155; border-color: #e2e8f0; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 pb-20">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-10 bg-violet-600 text-white shadow-md p-4">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold italic tracking-tight">Linux 实践大题通关</h1>
+            <div id="progress-text" class="bg-violet-700 px-3 py-1 rounded-full text-sm">1 / 18</div>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto p-4 space-y-4">
+        
+        <!-- 跳转功能 -->
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex gap-2 items-center">
+            <span class="text-xs font-bold text-slate-400 uppercase tracking-tighter">跳转题号:</span>
+            <input type="number" id="jump-input" min="1" max="18" placeholder="1-18" 
+                   class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500">
+            <button onclick="jumpToQuestion()" class="bg-violet-600 text-white px-4 py-2 rounded-lg text-sm font-medium active:scale-95 transition-all">确认</button>
+        </div>
+
+        <!-- 题目卡片 -->
+        <div id="question-card" class="bg-white rounded-2xl shadow-lg p-6 border border-slate-100 min-h-[650px] flex flex-col">
+            <div class="mb-6">
+                <span id="question-id" class="text-violet-600 font-bold text-sm uppercase tracking-widest">综合实践 Q1</span>
+                <div id="question-content" class="text-slate-800 mt-2">
+                    <!-- 题目内容由 JS 注入 -->
+                </div>
+            </div>
+
+            <!-- 模拟输入区域 -->
+            <div id="input-area" class="flex-grow flex flex-col space-y-3">
+                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider">编写你的命令序列或脚本：</label>
+                <textarea id="user-input" 
+                          class="w-full flex-grow p-4 border border-slate-200 rounded-xl focus:ring-2 focus:ring-violet-500 focus:outline-none text-slate-700 font-mono text-sm leading-relaxed resize-none bg-slate-50"
+                          placeholder="# 在此输入脚本内容...&#10;cp source destination..."></textarea>
+                <button id="submit-btn" onclick="compareAnswer()" 
+                        class="w-full py-4 bg-violet-600 text-white font-bold rounded-xl shadow-lg hover:bg-violet-700 active:scale-95 transition-all">
+                    提交并对照答案
+                </button>
+            </div>
+
+            <!-- 对照反馈区域 -->
+            <div id="feedback-area" class="hidden fade-in mt-6 space-y-4 border-t border-slate-100 pt-6">
+                <div class="bg-violet-50 p-4 rounded-xl border border-violet-100">
+                    <h3 class="text-violet-800 font-bold text-sm mb-2 flex items-center gap-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        标准参考答案：
+                    </h3>
+                    <div class="bg-slate-900 rounded-lg p-4 overflow-x-auto">
+                        <code id="standard-answer" class="text-emerald-400 text-xs leading-relaxed font-mono block whitespace-pre"></code>
+                    </div>
+                </div>
+                
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                    <h3 class="text-slate-500 font-bold text-sm mb-2">解析说明：</h3>
+                    <div id="analysis-text" class="text-slate-600 text-xs leading-relaxed space-y-2"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 导航按钮 -->
+        <div class="grid grid-cols-2 gap-4">
+            <button id="prev-btn" onclick="prevQuestion()" class="flex items-center justify-center gap-2 py-4 bg-white rounded-xl border border-slate-200 shadow-sm disabled:opacity-50 active:scale-95 transition-all text-slate-600 font-bold">
+                上一条
+            </button>
+            <button id="next-btn" onclick="nextQuestion()" class="flex items-center justify-center gap-2 py-4 bg-violet-600 text-white rounded-xl shadow-md active:scale-95 transition-all disabled:opacity-50 font-bold">
+                下一条
+            </button>
+        </div>
+        
+        <!-- 进度条 -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <div class="flex justify-between text-xs text-slate-500 mb-2 font-medium">
+                <span>实践题进度</span>
+                <span id="progress-percent">0%</span>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-violet-500 transition-all duration-300 ease-out" style="width: 0%"></div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const practicalData = [
+            {
+                id: 1,
+                title: "光盘文件操作 (Jack)",
+                desc: "假设当前用户为 jack ，现有一个光盘已经放入到计算机，光盘文件系统已经安装 到 /media/cdrom 目录。光盘内有一个名为 welcome.txt 的文件。请使用合适的命令完成以下操作：\n（ 1 ）将 welcome.txt 复制到当前用户的主目录下，并同时改名为 hello.txt ；\n（ 2 ）为 hello.txt 创建一个软链接 hellolnk ，文件与 hello.txt 处于同一个目录；\n（ 3 ）统计 hello.txt 有多少字节；\n（ 4 ）删除 hello.txt 文件；\n（ 5 ）卸载光盘文件系统。",
+                ans: "cp /media/cdrom/welcome.txt /home/jack/hello.txt\nln -s /home/jack/hello.txt /home/jack/hellolnk\nwc -c /home/jack/hello.txt\nrm /home/jack/hello.txt\numount /media/cdrom",
+                analysis: "• cp：复制文件，第二个参数为目标路径+新文件名。\n• ln -s：创建软链接，注意路径指向。\n• wc -c：统计字节数 (byte count)。\n• umount：卸载挂载点。"
+            },
+            {
+                id: 2,
+                title: "vi 编辑器与脚本权限 (Student)",
+                desc: "当前用户为 student ，在主目录下有一个只读的可执行脚本文件 run.sh 。请完成以下操作：\n（ 1 ）为自己添加该文件的修改权限；\n（ 2 ）使用 vi 编辑器打开该文件；\n（ 3 ）在 vi 编辑器中，删除第一行；\n（ 4 ）全文查找 IF 将其全部替换为 if ；\n（ 5 ）保存并退出 vi 编辑器。",
+                ans: "chmod u+w /home/student/run.sh\nvi /home/student/run.sh\n# vi 内部操作：\n1. 1G 再 dd (或 :1 d)\n2. :%s/IF/if/g\n3. ZZ (或 :wq)",
+                analysis: "• chmod u+w：给所有者 (user) 增加写 (write) 权限。\n• :%s/old/new/g：底行模式下的全局替换。\n• ZZ：保存并退出的快捷命令。"
+            },
+            {
+                id: 3,
+                title: "Shell 脚本：整数累加",
+                desc: "编写一个 shell 脚本实现以下功能：\n（ 1 ）实现 1 到 100 之间的 100 整数的累加；\n（ 2 ）完成计算后在屏幕上输出累加结果。",
+                ans: "#!/bin/bash\ns=0\nfor((i=1;i<=100;i++))\ndo\n    s=$((s+i))\ndone\necho $s",
+                analysis: "• #!/bin/bash：指定脚本解释器。\n• $(( ))：Shell 的算术运算语法。\n• for：循环结构，注意 do 和 done 的配对。"
+            },
+            {
+                id: 4,
+                title: "vi 操作 list.txt (Work)",
+                desc: "当前用户为 work ，在主目录下有一个可执行脚本文件 list.txt 。请完成以下操作：\n（ 1 ）使用 vi 编辑器打开该文件；\n（ 2 ）删除第一行；\n（ 3 ）移到第 20 行；\n（ 4 ）在 20 行下方开辟新行；\n（ 5 ）放弃保存并强制退出 vi 编辑器。",
+                ans: "vi /home/work/list.txt\n# vi 内部操作：\n1. dd\n2. 20G (或 :20)\n3. o\n4. :q!",
+                analysis: "• o (小写)：在光标所在行下方新开一行。\n• :q!：放弃修改并强制退出的标准指令。"
+            },
+            {
+                id: 5,
+                title: "U 盘文件操作 (Mike)",
+                desc: "假设当前用户为 mike ，现有一个 U 盘已经接入到计算机， U 盘文件系统已经安装 到 /media/usb 目录。 U 盘内有一个名为 welcome.txt 的文件。请使用合适的命令完成以下操作：\n（ 1 ）将 welcome.txt 移动到当前用户的主目录下，并同时改名为 hello.txt ；\n（ 2 ）为 hello.txt 创建一个硬链接 hellolnk ，与 hello.txt 处于同一个目录；\n（ 3 ）删除 hello.txt ；\n（ 4 ）在屏幕上显示 hellolnk 的全部内容；\n（ 5 ）卸载 U 盘文件系统。",
+                ans: "mv /media/usb/welcome.txt /home/mike/hello.txt\nln /home/mike/hello.txt /home/mike/hellolnk\nrm /home/mike/hello.txt\ncat /home/mike/hellolnk\numount /media/usb",
+                analysis: "• mv：移动文件同时可重命名。\n• ln：创建硬链接，不带 -s 参数。\n• cat：显示文本文件内容。"
+            },
+            {
+                id: 6,
+                title: "Shell 脚本：Fibonacci 数列",
+                desc: "有一个数列： 0 ， 1 ， 1 ， 2 ， 3 ， 5 ， 8 ， 13…… 。该数列有以下特征：从数列的第三项开始，每一项都等于前两项之和。这个数列被称为 Fibonacci 数列。编写一个 shell 脚本，要求在屏幕上显示该数列的前 10 项。",
+                ans: "#!/bin/bash\na=0\nb=1\necho $a\necho $b\nfor((i=0;i<8;i++))\ndo\n    c=$((a+b))\n    a=$b\n    b=$c\n    echo $c\ndone",
+                analysis: "• 数列逻辑：记录前两项，求和得新项，再移动指针。\n• 循环 8 次加上初始 2 项共 10 项。"
+            },
+            {
+                id: 7,
+                title: "vi 深度操作 (Teacher)",
+                desc: "当前用户为 teacher ，在主目录下有一个可执行脚本文件 a.txt 。请完成以下操作：\n（ 1 ）使用 vi 编辑器打开该文件；\n（ 2 ）移到第 20 行；\n（ 3 ）删除光标位置算起的右侧 5 个字符；\n（ 4 ）将 10 到 50 行之间的 desk 改为 table ；\n（ 5 ）保存并退出 vi 编辑器。",
+                ans: "vi /home/teacher/a.txt\n# vi 内部操作：\n1. 20G\n2. 5x\n3. :10,50 s/desk/table/g\n4. ZZ",
+                analysis: "• 5x：连续删除光标右侧 5 个字符。\n• :10,50 s/.../g：指定行号范围进行替换。"
+            },
+            {
+                id: 8,
+                title: "脚本管理 (u1)",
+                desc: "假设系统已经使用普通用户 u1 的身份登录，该用户主目录下存在一个名为 demo.sh 的文件。请完成以下操作：\n（ 1 ）设置一个新密码；\n（ 2 ）将 demo.sh 文件改名为 beta.txt ；\n（ 3 ）为所有用户取消 beta.txt 的可执行权限；\n（ 4 ）统计 beta.txt 的内容共有多少行；\n（ 5 ）使用正则表达式查找并在屏幕上显示 beta.txt 中出现单词 “do” 的所有行。",
+                ans: "passwd\nmv /home/u1/demo.sh /home/u1/beta.txt\nchmod a-x /home/u1/beta.txt\nwc -l /home/u1/beta.txt\ngrep \"do\" /home/u1/beta.txt",
+                analysis: "• passwd：交互式修改当前用户密码。\n• a-x：all minus execute，所有用户取消执行权。\n• wc -l：统计行数。"
+            },
+            {
+                id: 9,
+                title: "Shell 脚本：交互式判断",
+                desc: "编写一个 shell 脚本实现以下功能：\n（ 1 ）在屏幕上输出 “Are you OK ？ ” ;\n（ 2 ）等待用户从键盘输入内容；\n（ 3 ）如果用户输入内容是 Y 或者 y ，则在屏幕上输出 “OK” ，如果用户输入的内容 不符合上述条件则输出 “Sorry.” 。",
+                ans: "#!/bin/bash\necho -n \"Are you OK?\"\nread yn\ncase $yn in\n    [Yy] ) echo \"OK.\" ;;\n    * ) echo \"Sorry.\" ;;\nesac",
+                analysis: "• read：读取键盘输入存入变量。\n• case：匹配模式 [Yy] 处理大小写。"
+            },
+            {
+                id: 10,
+                title: "vi 精细操作 (Stu)",
+                desc: "当前用户为stu ，在主目录下有一个只读的可执行脚本文件s.sh。请完成以下操作：\n（1）为自己添加修改权限；\n（2）使用vi编辑器打开该文件；\n（3）在vi编辑器中，删除第一行的第一个字符；\n（4）全文查找chair将其全部替换为table；\n（5）保存并退出vi编辑器。",
+                ans: "chmod u+w /home/stu/s.sh\nvi /home/stu/s.sh\n# vi 内部操作：\n1. 1G 再 x\n2. :%s/chair/table/g\n3. ZZ",
+                analysis: "• x：删除光标处的单个字符。\n• %s：百分号代表全文作用域。"
+            },
+            {
+                id: 11,
+                title: "重定向与主目录操作 (Zs)",
+                desc: "假设系统已经使用普通用户zs 的身份登录，该用户主目录下存在一个名为demo.sh 的文件。请完成以下操作：\n（1）在屏幕上打印出当前的工作目录路径；\n（2）将工作目录切换为主目录；\n（3）在主目录下创建一个空文件ls.txt文件；\n（4）列出主目录的文件列表并将相关内容通过重定向写入到ls.txt文件；\n（5）查看ls.txt的最后2行内容。",
+                ans: "pwd\ncd ~\ntouch ls.txt\nls > ls.txt\ntail -2 ls.txt",
+                analysis: "• cd ~：切换回当前用户的家目录。\n• >：标准输出重定向（覆盖）。"
+            },
+            {
+                id: 12,
+                title: "Shell 脚本：批量创建文件",
+                desc: "编写一个shell脚本实现以下功能：\n（1）在当前目录中创建50个空文件, 目录名称依次为file1, file2,……,file50；\n（2）完成后输出OK字样。",
+                ans: "#!/bin/bash\nfor ((i=1; i<=50; i++))\ndo\n    touch file$i\ndone\necho \"OK\"",
+                analysis: "• 利用循环变量 $i 构造动态文件名。"
+            },
+            {
+                id: 13,
+                title: "目录清理与内容修改 (User)",
+                desc: "当前用户为user ，在主目录下有一个目录script，内部有一个可执行脚本文件a.sh。请完成以下操作：\n（1）复制a.sh到主目录；\n（2）删除script目录和内部所有文件；\n（3）使用vi编辑器打开主目录下的a.sh文件；\n（4）在vi编辑器内将10到20行之间出现的“RED”改为“red”；\n（5）保存并退出vi编辑器。",
+                ans: "cp /home/user/script/a.sh /home/user/\nrm -r /home/user/script\nvi /home/user/a.sh\n# vi 内部操作：\n1. :10,20 s/RED/red/g\n2. ZZ",
+                analysis: "• rm -r：递归删除目录及其下所有内容。"
+            },
+            {
+                id: 14,
+                title: "文件分类迁移 (Zhang)",
+                desc: "假设系统已经使用普通用户zhang的身份登录，在用户主目录下有一个名为ex 的子目录。请完成以下操作：\n（1）将工作目录切换目录到ex 目录；\n（2）在该目录下创建txt 目录；\n（3）将ex 目录中所有扩展名为.txt 的文件移动到刚才创建的txt 目录；\n（4）以长格式列出txt 目录下的文件信息；\n（5）删除ex 目录下所有以a开头的文件。",
+                ans: "cd /home/zhang/ex\nmkdir txt\nmv *.txt txt/\nls -l txt/\nrm a*",
+                analysis: "• *.txt：通配符匹配所有以 .txt 结尾的文件。\n• ls -l：显示文件的权限、大小、日期等详细长格式。"
+            },
+            {
+                id: 15,
+                title: "Shell 脚本：批量创建目录",
+                desc: "编写一个Shell脚本实现以下功能：\n（1）在当前目录中创建100个目录, 目录名称依次为folder1, folder2,……,folder100；\n（2）完成后在屏幕上输出“OK”。",
+                ans: "#!/bin/bash\nfor ((i=1; i<=100; i++))\ndo\n    mkdir folder$i\ndone\necho \"OK\"",
+                analysis: "• mkdir：创建文件夹。循环 100 次。"
+            },
+            {
+                id: 16,
+                title: "文档维护与撤销 (Jack)",
+                desc: "当前用户为 jack ，在其主目录下的文件夹 movie 中有文档 a.txt 。请完成以下操作：\n（ 1 ）使用 vi 编辑器打开该文件，后面的操作均在 vi 编辑器中完成；\n（ 2 ）将 50 到 60 行之间的 “office” 改为 “offce” ；\n（ 3 ）再删除 11 到 30 行之间的 20 行；\n（ 4 ）发现刚才的删除有误，取消上一步的操作；\n（ 5 ）退出 vi 编辑器。",
+                ans: "vi /home/john/book/a.txt\n# vi 内部操作：\n1. :50,60 s/office/offce/g\n2. :11,30 d (或 11G 再 20dd)\n3. u\n4. :q (或 :x 视情况)",
+                analysis: "• u：撤销上一次的修改命令（undo）。\n• :range d：删除指定行号范围。"
+            },
+            {
+                id: 17,
+                title: "超级用户权限操作 (Root)",
+                desc: "假设系统存在一个普通用户 user1 ，且该用户主目录下存在一个名为 file1.sh 的文件。现在以超级用户登录，请完成以下操作：\n（ 1 ）创建一个新用户 user2 ；\n（ 2 ）为 user2 设置新密码；\n（ 3 ）移动 user1 用户主目录下的 file1.txt 文件到 user2 用户主目录下；\n（ 4 ）将 user2 主目录下的 file1.txt 的文件主改为 user2 ；\n（ 5 ）删除用户 user1 。",
+                ans: "useradd user2\npasswd user2\nmv /home/user1/file1.txt /home/user2/\nchown user2 /home/user2/file1.txt\nuserdel user1",
+                analysis: "• useradd：添加用户。\n• chown：改变文件所有者 (change owner)。"
+            },
+            {
+                id: 18,
+                title: "Shell 脚本：输出奇数",
+                desc: "编写一个 shell 脚本，要求在屏幕上输出 1-100 之间所有的奇数。",
+                ans: "#!/bin/bash\nfor ((i=1; i<=100; i++))\ndo\n    a=$[ $i % 2 ]\n    if [ $a != 0 ]\n    then\n        echo $i\n    fi\ndone",
+                analysis: "• %：求余运算符。余数不为 0 则为奇数。\n• if [ ]：注意括号两边的空格。"
+            }
+        ];
+
+        let currentIndex = 0;
+        let isSubmitted = false;
+
+        const qIdEl = document.getElementById('question-id');
+        const qContentEl = document.getElementById('question-content');
+        const userInputEl = document.getElementById('user-input');
+        const submitBtn = document.getElementById('submit-btn');
+        const feedbackArea = document.getElementById('feedback-area');
+        const standardAnswEl = document.getElementById('standard-answer');
+        const analysisTextEl = document.getElementById('analysis-text');
+        const progressText = document.getElementById('progress-text');
+        const progressPercent = document.getElementById('progress-percent');
+        const progressBar = document.getElementById('progress-bar');
+        const jumpInput = document.getElementById('jump-input');
+
+        function renderQuestion() {
+            const current = practicalData[currentIndex];
+            isSubmitted = false;
+            
+            qIdEl.innerText = `综合实践 Q${current.id}`;
+            qContentEl.innerHTML = `
+                <h3 class="font-bold text-slate-900 text-lg mb-2">${current.title}</h3>
+                <div class="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">${current.desc}</div>
+            `;
+            progressText.innerText = `${currentIndex + 1} / ${practicalData.length}`;
+            
+            const percent = Math.round(((currentIndex + 1) / practicalData.length) * 100);
+            progressPercent.innerText = `${percent}%`;
+            progressBar.style.width = `${percent}%`;
+
+            userInputEl.value = '';
+            userInputEl.disabled = false;
+            submitBtn.classList.remove('hidden');
+            feedbackArea.classList.add('hidden');
+            
+            document.getElementById('prev-btn').disabled = (currentIndex === 0);
+            document.getElementById('next-btn').disabled = (currentIndex === practicalData.length - 1);
+            
+            userInputEl.focus();
+        }
+
+        function compareAnswer() {
+            if (isSubmitted) return;
+            const current = practicalData[currentIndex];
+            
+            isSubmitted = true;
+            userInputEl.disabled = true;
+            submitBtn.classList.add('hidden');
+            
+            standardAnswEl.innerText = current.ans;
+            analysisTextEl.innerHTML = current.analysis.split('\n').map(line => `<p class="mb-1">${line}</p>`).join('');
+            
+            feedbackArea.classList.remove('hidden');
+        }
+
+        function prevQuestion() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                renderQuestion();
+            }
+        }
+
+        function nextQuestion() {
+            if (currentIndex < practicalData.length - 1) {
+                currentIndex++;
+                renderQuestion();
+            }
+        }
+
+        function jumpToQuestion() {
+            const val = parseInt(jumpInput.value);
+            if (val >= 1 && val <= 18) {
+                currentIndex = val - 1;
+                renderQuestion();
+                jumpInput.value = '';
+            }
+        }
+
+        jumpInput.onkeydown = (e) => {
+            if (e.key === 'Enter') jumpToQuestion();
+        };
+
+        window.onload = renderQuestion;
+    </script>
+</body>
+</html>
